@@ -2,23 +2,23 @@
 const pull=[
  {title:'Хват',hint:'Засеки комфортный подход и останови таймер, когда слезешь с перекладины. Секунды складываются между подходами.',goal:30000,kind:'time',loot:'Перчатки следопыта'},
  {title:'Движение с опорой',hint:'Запиши повторы облегчённого подтягивания с опорой. Первые повторы и технику лучше разобрать с тренером.',goal:5,kind:'reps',loot:'Плащ следопыта'},
- {title:'Босс: первое подтягивание',hint:'Когда будешь готов, проверь одно чистое подтягивание без рывка. Нажми кнопку только после успешной попытки.',goal:1,kind:'reps',loot:'Медаль за первое подтягивание'}];
-const rep=(title,hint,goal,loot)=>({title,hint,goal,loot,kind:'reps'});
+ {title:'Босс: первое подтягивание',hint:'Когда будешь готов, проверь одно чистое подтягивание без рывка. Нажми кнопку только после успешной попытки.',goal:1,kind:'reps',loot:'Медаль за первое подтягивание', action:'Засчитать подтягивание'}];
+const rep=(title,hint,goal,loot,action)=>({title,hint,goal,loot,action,kind:'reps'});
 const time=(title,hint,goal,loot)=>({title,hint,goal,loot,kind:'time'});
 const BOOK={
  pull:{name:'Перекладина',focus:'Спина и хват',title:'Первое подтягивание',color:'#d5ff64',list:pull},
  push:{name:'Толчок',focus:'Грудь и руки',title:'Первое отжимание',color:'#ff9d78',list:[
  rep('От стены','Начни с варианта у стены. Отмечай только сделанные повторы.',5,'Перчатки искателя'),
  rep('Высокая опора','Используй устойчивую опору и выбери комфортную сложность.',5,'Плащ искателя'),
- rep('Босс: отжимание от пола','Когда будешь готов, засчитай одно контролируемое отжимание от пола.',1,'Медаль «Толчок»')]},
+ rep('Босс: отжимание от пола','Когда будешь готов, засчитай одно контролируемое отжимание от пола.',1,'Медаль «Толчок»','Засчитать отжимание')]},
  legs:{name:'Опора',focus:'Ноги и ягодицы',title:'Устойчивая опора',color:'#a7c7ff',list:[
  rep('Присед до стула','Используй устойчивый стул. Запиши комфортные повторы.',5,'Перчатки ходока'),
  rep('Присед без опоры','Отмечай контролируемые приседания без стула.',5,'Плащ ходока'),
- rep('Босс: одна нога с опорой','Когда будешь готов, засчитай контролируемый присед на одной ноге с устойчивой опорой. Глубину согласуй с тренером.',1,'Медаль «Опора»')]},
+ rep('Босс: одна нога с опорой','Когда будешь готов, засчитай контролируемый присед на одной ноге с устойчивой опорой. Глубину согласуй с тренером.',1,'Медаль «Опора»','Засчитать присед')]},
  core:{name:'Броня',focus:'Мышцы корпуса',title:'Контроль корпуса',color:'#dda7ff',list:[
  rep('Контроль лёжа','Отмечай повторы выбранного с тренером упражнения на контроль корпуса лёжа.',5,'Перчатки стража'),
  time('Упор с колен','Засекай комфортные подходы. Секунды можно собрать за несколько подходов.',20000,'Плащ стража'),
- rep('Босс: контролируемая планка','Когда будешь готов, отметь подход планки, в котором удалось удержать положение без потери контроля.',1,'Медаль «Броня»')]}
+ rep('Босс: контролируемая планка','Когда будешь готов, отметь подход планки, в котором удалось удержать положение без потери контроля.',1,'Медаль «Броня»','Засчитать планку')]}
 };
 const keys=Object.keys(BOOK);
 const $=id=>document.getElementById(id);
@@ -81,7 +81,7 @@ function render(){
  $('quest').textContent=q?.title??'Глава пройдена!';
  $('guide').textContent=q?.hint??'Все три трофея у героя. Можно вернуться к технике, не обнуляя своё достижение.';
  $('go').hidden=!q;$('metrics').hidden=!q;$('undo').hidden=!(q?.kind==='reps'&&q.goal>1);
- if(q){$('go').textContent=q.kind==='time'?(demo?'Зачесть 10 секунд':started===null?'Начать подход':'Остановить и сохранить'):q.goal===1?'Засчитать подтягивание':'+1 повтор';$('undo').disabled=state[i]===0;value()}
+ if(q){$('go').textContent=q.kind==='time'?(demo?'Зачесть 10 секунд':started===null?'Начать подход':'Остановить и сохранить'):q.goal===1?(q.action??'Засчитать выполнение'):'+1 повтор';$('undo').disabled=state[i]===0;value()}
  $('map').replaceChildren(...CHAPTER.map((c,j)=>{
   const li=document.createElement('li'), num=document.createElement('span'),name=document.createElement('div'), label=document.createElement('small');
   num.className='num';num.textContent=j<done?'✓':String(j+1).padStart(2,'0');
@@ -100,6 +100,7 @@ function bump(i,n){
 function stop(){
  const amount=elapsed();started=null;clearInterval(interval);interval=null;
  const i=stage();if(CHAPTER[i]?.kind==='time')bump(i,amount);
+ applyPendingUpdate();
 }
 function tick(){
  const i=stage();if(CHAPTER[i]?.kind==='time'&&state[i]+elapsed()>=CHAPTER[i].goal)stop();else value();
@@ -117,6 +118,7 @@ $('demo').onclick=()=>{
  demo=!demo;board=demo?blank():saved;if(!demo)active=savedActive;state=board[active];CHAPTER=BOOK[active].list;
  $('demobanner').hidden=!demo;$('reset').hidden=demo;$('demo').textContent=demo?'Вернуться к тренировке':'Показать демо';$('live').textContent='';
  render();
+ applyPendingUpdate();
 
 };
 $('reset').onclick=()=>$('confirm').showModal();
@@ -127,3 +129,41 @@ $('confirm').onclose=()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started!==null)stop()});
 window.addEventListener('pagehide',()=>{if(started!==null)stop()});
 render();
+
+// Keep the training data intact; refresh only the published files.
+const APP_VERSION='2.1.0';
+let checkingVersion=false, pendingVersion=null;
+function newerVersion(candidate,current){
+ const valid=x=>typeof x==='string'&&/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(x);
+ if(!valid(candidate)||!valid(current))return false;
+ const a=candidate.split('.').map(Number),b=current.split('.').map(Number);
+ for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}
+ return false;
+}
+function applyPendingUpdate(){
+ if(!pendingVersion||demo||started!==null||document.hidden||$('confirm').open)return;
+ const page=new URL(location.href);
+ if(page.searchParams.get('_v')===pendingVersion)return; // avoid reload loops
+ page.searchParams.set('_v',pendingVersion);
+ location.replace(page.href);
+}
+async function checkPublishedVersion(){
+ if(checkingVersion||document.hidden)return;
+ checkingVersion=true;
+ try{
+  const manifest=new URL('./version.json',location.href);
+  manifest.searchParams.set('check',String(Date.now()));
+  const reply=await fetch(manifest,{cache:'no-store'});
+  if(reply.ok){
+   const data=await reply.json();
+   if(newerVersion(data?.version,APP_VERSION)&&(!pendingVersion||newerVersion(data.version,pendingVersion)))pendingVersion=data.version;
+  }
+ }catch{/* Offline or preview without a manifest: keep the current build. */}
+ finally{checkingVersion=false;applyPendingUpdate()}
+}
+if(typeof location!=='undefined'&&/^https?:$/.test(location.protocol)){
+ window.addEventListener('focus',checkPublishedVersion);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkPublishedVersion()});
+ setInterval(checkPublishedVersion,30000);
+ checkPublishedVersion();
+}
